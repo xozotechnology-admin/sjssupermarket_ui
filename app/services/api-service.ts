@@ -1,4 +1,4 @@
-const DEFAULT_API_ORIGIN = "https://sjssupermarket-backend.onrender.com";
+const DEFAULT_API_ORIGIN = "https://sjssupermarketbackend.vercel.app";
 const API_VERSION_PATH = "/api/v1";
 
 export const API_BASE_URL = (
