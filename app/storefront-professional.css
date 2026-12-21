@@ -373,6 +373,13 @@
   mix-blend-mode: normal;
 }
 
+@media (min-width: 1025px) {
+  .landing-page .shop-hero-visual img {
+    aspect-ratio: 13 / 4;
+    object-fit: fill;
+  }
+}
+
 .landing-page .shop-hero-copy {
   grid-area: 1 / 1;
   position: relative;
