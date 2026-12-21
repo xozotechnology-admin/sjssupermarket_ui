@@ -3,7 +3,6 @@ import type { CategoryListResponse } from "../features/categories/types";
 import type { Product } from "../features/catalog/types";
 import { API_BASE_URL } from "../services/api-service";
 
-const PRODUCTS_CACHE_SECONDS = 300;
 const VALID_SORTS = ["popular", "low", "high", "newest", "deals"] as const;
 type Sort = (typeof VALID_SORTS)[number];
 
@@ -12,15 +11,20 @@ type ProductsResponse = {
   total: number;
 };
 
+type ProductPriceRange = { min: number; max: number };
+
 type ProductsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      next: { revalidate: PRODUCTS_CACHE_SECONDS, tags: ["storefront-products"] },
-    });
+    const response = await fetch(
+      `${API_BASE_URL}${path}`,
+      path.startsWith("/catalog/")
+        ? { cache: "no-store" }
+        : { next: { revalidate: 300, tags: ["storefront-products"] } },
+    );
     return response.ok ? ((await response.json()) as T) : null;
   } catch {
     return null;
@@ -41,15 +45,16 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     ? (requestedSort as Sort)
     : "popular";
 
-  const categoryResult = await getJson<CategoryListResponse>(
-    "/categories?page=1&size=500",
-  );
+  const [categoryResult, priceRange] = await Promise.all([
+    getJson<CategoryListResponse>("/categories?page=1&size=500"),
+    getJson<ProductPriceRange>("/catalog/products/price-range"),
+  ]);
   const categories = categoryResult?.items ?? [];
   const selectedCategory = categories.find((item) => item.name === selected);
   const subCategory = selectedCategory?.parent_id ? selectedCategory.name : "";
   const mainCategory = selectedCategory?.parent_id
     ? categories.find((item) => item.id === selectedCategory.parent_id)?.name ?? ""
-    : selectedCategory?.name ?? "";
+    : selectedCategory?.name ?? selected;
   // Keep the first response small for every catalog view; the client loads
   // subsequent pages as they approach the viewport.
   const categoryMode = true;
@@ -65,14 +70,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   if (subCategory) productQuery.set("category_l2", subCategory);
   if (brand) productQuery.set("brands", brand);   
 
-  const productResult = await getJson<ProductsResponse>(
-    `/catalog/products/list?${productQuery}`,
-  );
+  const productResult = await getJson<ProductsResponse>(`/catalog/products/list?${productQuery}`);
 
   return (
     <ProductsClient
       initialProducts={productResult?.items ?? []}
-      initialCategories={categories}
       initialSearch={search}
       initialMainCategory={mainCategory}
       initialSubCategory={subCategory}
@@ -80,6 +82,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       initialCategoryMode={categoryMode}
       initialCatalogTotal={productResult?.total ?? 0}
       initialBrand={brand}                          
+      initialPriceRange={priceRange ?? { min: 0, max: 0 }}
     />
   );
 }

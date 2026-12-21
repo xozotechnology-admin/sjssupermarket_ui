@@ -53,11 +53,11 @@ export default function SupplierManager() {
   const [saving, setSaving] = useState(false);
 
   const loadProducts = async () => {
-    const first = await catalogApi.products("", "", "", 1, 100);
+    const first = await catalogApi.products("", "", "", 1, 100, "", "", { adminView: true });
     if (first.pages <= 1) return first.items;
     const remaining = await Promise.all(
       Array.from({ length: first.pages - 1 }, (_, index) =>
-        catalogApi.products("", "", "", index + 2, 100),
+        catalogApi.products("", "", "", index + 2, 100, "", "", { adminView: true }),
       ),
     );
     return [first, ...remaining].flatMap((page) => page.items);

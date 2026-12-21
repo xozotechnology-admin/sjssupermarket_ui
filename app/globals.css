@@ -1620,7 +1620,52 @@ button {
   border-radius: 7px;
 }
 
+.product-actions .stock-visibility button {
+  background: var(--surface-soft);
+  color: inherit;
+  border: 1px solid var(--line);
+  gap: 9px;
+  font-size: 13px;
+  justify-content: center;
+}
+
+.stock-visibility button span {
+  display: block;
+  flex: 0 0 34px;
+  border-radius: 12px;
+  padding: 3px;
+  background: #788697;
+}
+
+.stock-visibility button span::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+
+.stock-visibility button[aria-checked="true"] span {
+  background: #319c26;
+}
+
+.stock-visibility button[aria-checked="true"] span::before {
+  transform: translateX(14px);
+}
+
+.stock-visibility button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.stock-visibility small {
+  display: block;
+  color: #c13424;
+}
+
 .product-actions {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
 }

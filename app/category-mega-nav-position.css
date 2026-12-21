@@ -100,11 +100,14 @@
   top: 100%;
   right: 0;
   width: 230px;
+  max-height: min(70vh, 460px);
   padding: 5px;
   border: 1px solid #e5e7eb;
   border-radius: 7px;
   background: #fff;
   box-shadow: 0 8px 20px rgba(15, 23, 42, .14);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);

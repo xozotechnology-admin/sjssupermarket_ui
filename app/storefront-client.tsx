@@ -16,8 +16,6 @@ import type {
   HeroSlide,
   HomepageBanner,
 } from "./features/homepage/types";
-import ProductSearch from "./components/product-search";
-import CategoryMegaNav from "./components/category-mega-nav";
 import { addCartItem, readCart } from "./features/cart-store";
 import { requireAuth } from "./features/auth-client";
 import {
@@ -240,7 +238,6 @@ function ProductCard({
           <Heart />
         </button>
       </div>
-      <small className="market-sponsored">Sponsored</small>
       <h2 className="market-product-name">
         {product.name}
       </h2>
@@ -252,11 +249,12 @@ function ProductCard({
         </span>
       </div>
       <div className="market-rating">
-        <span>
-          {Math.max(Number(product.rating), 3.7).toFixed(1)}
-          <Star />
-        </span>
-        <small>0 reviews</small>
+        {Number(product.rating) > 0 ? (
+          <>
+            <span>{Number(product.rating).toFixed(1)}<Star /></span>
+            <small>Customer rating</small>
+          </>
+        ) : <small>No reviews yet</small>}
       </div>
       <div className="market-price">
         <strong>₹{price.toFixed(0)}</strong>
@@ -333,8 +331,6 @@ export default function StorefrontClient({
   );
   const [feedbackIndex, setFeedbackIndex] = useState(0);
   const [showMore, setShowMore] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [navSearch, setNavSearch] = useState("");
   const [cartProductIds, setCartProductIds] = useState<Set<string>>(new Set());
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
 
@@ -474,9 +470,25 @@ export default function StorefrontClient({
   const currentFeedback = clientFeedback.length
     ? clientFeedback[feedbackIndex % clientFeedback.length]
     : null;
+  const featuredHeroImage = products.find((product) => product.image_url);
   const hero = heroSlides.length
     ? heroSlides[heroIndex % heroSlides.length]
-    : undefined;
+    : heroReady
+      ? {
+          id: "catalog-default",
+          subtitle: "SJS NEIGHBORHOOD MARKET",
+          title: "Everyday essentials, delivered fresh.",
+          description:
+            "Shop trusted groceries, fresh produce and household favourites from your local supermarket.",
+          button_text: "Shop groceries",
+          button_url: "#products",
+          delivery_text: "A better local shopping experience",
+          image_url: featuredHeroImage
+            ? productImageUrl(featuredHeroImage, "l")
+            : null,
+          updated_at: "",
+        }
+      : undefined;
 
   const nextHero = () => {
     setHeroIndex((prev) => (prev + 1) % heroSlides.length);
@@ -510,40 +522,6 @@ export default function StorefrontClient({
 
   return (
     <main className="storefront landing-page">
-      <header className="shop-header">
-        <div className="shop-nav">
-          <StoreLogo />
-          <nav className={mobileOpen ? "open" : ""}>
-            <a href="#home">Home</a>
-            <a href="#categories">Categories</a>
-          </nav>
-          <ProductSearch value={navSearch} onChange={setNavSearch} shortcut />
-          <div className="shop-tools">
-            <Link href="/wishlist" aria-label="Favorites">
-              <Icon name="heart" />
-            </Link>
-            <button aria-label="Cart">
-              <Icon name="bag" />
-            </button>
-            <button aria-label="Notifications">
-              <Icon name="bell" />
-            </button>
-            <Link href="/admin/dashboard">
-              <Icon name="user" />
-              Login
-            </Link>
-          </div>
-          <button
-            className="shop-mobile-menu"
-            onClick={() => setMobileOpen((value) => !value)}
-            aria-label="Toggle navigation"
-          >
-            <Icon name="menu" />
-          </button>
-        </div>
-        <CategoryMegaNav categories={categories} />
-      </header>
-
       {!heroReady ? (
         <section
           className="shop-hero shop-hero-loading"

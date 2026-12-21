@@ -933,3 +933,40 @@
     color: #08a85d;
   }
 }
+
+@media (min-width: 1025px) {
+  .global-storefront-navigation .category-mega-nav {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 38px;
+    gap: 0 clamp(12px, 1.4vw, 28px);
+  }
+
+  .global-storefront-navigation .category-mega-nav > * {
+    height: 38px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .global-storefront-navigation .shop-category-strip.category-mega-nav {
+    position: static;
+    justify-content: flex-start;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+
+  /* Anchor dropdowns to the header so the scrolling strip cannot clip them. */
+  .global-storefront-navigation .category-mega-nav .category-nav-item,
+  .global-storefront-navigation .category-mega-nav .category-overflow {
+    position: static !important;
+  }
+
+  .global-storefront-navigation .category-mega-nav .category-nav-item.open .category-mega-menu,
+  .global-storefront-navigation .category-mega-nav .category-overflow.open .category-overflow-menu {
+    position: absolute;
+    inset: 100% 8px auto;
+    margin-inline: auto;
+    max-width: calc(100vw - 16px);
+    transform: none;
+  }
+}

@@ -6,17 +6,22 @@ import { API_BASE_URL } from "./services/api-service";
 const STOREFRONT_CACHE_SECONDS = 300;
 
 async function getStorefrontData() {
-  const request = (path: string) =>
-    fetch(`${API_BASE_URL}${path}`, {
-      next: {
-        revalidate: STOREFRONT_CACHE_SECONDS,
-        tags: ["storefront"],
-      },
-    });
+  const request = (path: string, noStore = false) =>
+    fetch(
+      `${API_BASE_URL}${path}`,
+      noStore
+        ? { cache: "no-store" }
+        : {
+            next: {
+              revalidate: STOREFRONT_CACHE_SECONDS,
+              tags: ["storefront"],
+            },
+          },
+    );
 
   const [categoriesResult, homepageResult] = await Promise.allSettled([
     request("/categories?page=1&size=500"),
-    request("/homepage/storefront"),
+    request("/homepage/storefront", true),
   ]);
 
   const categories =

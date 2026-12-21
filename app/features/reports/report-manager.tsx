@@ -47,7 +47,7 @@ export default function ReportManager({ mode }: { mode: ReportMode }) {
         ),
       ];
       const list = await Promise.all(
-        ids.map((id) => catalogApi.product(id).catch(() => null)),
+        ids.map((id) => catalogApi.adminProduct(id).catch(() => null)),
       );
       setProducts(
         Object.fromEntries(

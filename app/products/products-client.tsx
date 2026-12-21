@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Heart, ShoppingCart, Star } from "lucide-react";
 import { catalogApi } from "../features/catalog/catalog-api";
-import { productImageUrl, type Product } from "../features/catalog/types";
-import type { Category } from "../features/categories/types";
-import CategoryMegaNav from "../components/category-mega-nav";
+import { productImageUrl, type Product, type ProductFacet } from "../features/catalog/types";
 import { addCartItem, readCart } from "../features/cart-store";
 import { requireAuth } from "../features/auth-client";
 import {
@@ -18,98 +16,8 @@ import {
 
 type Sort = "popular" | "low" | "high" | "newest" | "deals";
 
-function ProductNav({
-  categories,
-  search,
-  onSearch,
-}: {
-  categories: Category[];
-  search: string;
-  onSearch: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const icon = (
-    name: "search" | "heart" | "bag" | "bell" | "user" | "menu",
-  ) => {
-    const paths = {
-      search: (
-        <>
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-4-4" />
-        </>
-      ),
-      heart: (
-        <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z" />
-      ),
-      bag: (
-        <>
-          <path d="M5 8h14l-1 13H6L5 8Z" />
-          <path d="M9 9V6a3 3 0 0 1 6 0v3" />
-        </>
-      ),
-      bell: (
-        <>
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-          <path d="M10 21h4" />
-        </>
-      ),
-      user: (
-        <>
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21a8 8 0 0 1 16 0" />
-        </>
-      ),
-      menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-    };
-    return <svg viewBox="0 0 24 24">{paths[name]}</svg>;
-  };
-  return (
-    <header className="shop-header">
-      <div className="shop-nav">
-        <Link className="shop-logo" href="/">
-          <span>
-            <img src="/app_logo.jpeg" alt="SJS Super Market" />
-          </span>
-          <div>
-            <b>SJS</b>
-            <small>SUPER MARKET</small>
-          </div>
-        </Link>
-        <nav className={open ? "open" : ""}>
-          <Link href="/">Home</Link>
-        </nav>
-        <label className="shop-search">
-          {icon("search")}
-          <input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder="Search products..."
-          />
-        </label>
-        <div className="shop-tools">
-          <Link href="/wishlist" aria-label="Favorites">
-            {icon("heart")}
-          </Link>
-          <button aria-label="Cart">{icon("bag")}</button>
-          <button aria-label="Notifications">{icon("bell")}</button>
-          <Link href="/admin/dashboard">{icon("user")}Login</Link>
-        </div>
-        <button
-          className="shop-mobile-menu"
-          onClick={() => setOpen(!open)}
-          aria-label="Toggle navigation"
-        >
-          {icon("menu")}
-        </button>
-      </div>
-      <CategoryMegaNav categories={categories} />
-    </header>
-  );
-}
-
 type ProductsClientProps = {
   initialProducts: Product[];
-  initialCategories: Category[];
   initialSearch: string;
   initialMainCategory: string;
   initialSubCategory: string;
@@ -117,11 +25,11 @@ type ProductsClientProps = {
   initialCategoryMode: boolean;
   initialCatalogTotal: number;
   initialBrand?: string;
+  initialPriceRange: { min: number; max: number };
 };
 
 export default function ProductsClient({
   initialProducts,
-  initialCategories,
   initialSearch,
   initialMainCategory,
   initialSubCategory,
@@ -129,24 +37,25 @@ export default function ProductsClient({
   initialCategoryMode,
   initialCatalogTotal,
   initialBrand,
+  initialPriceRange,
 }: ProductsClientProps) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [categories] = useState<Category[]>(initialCategories);
   const [search, setSearch] = useState(initialSearch);
   const [mainCategory, setMainCategory] = useState(initialMainCategory);
   const [subCategory, setSubCategory] = useState(initialSubCategory);
-  // const [brands, setBrands] = useState<string[]>([]);
   const [brands, setBrands] = useState<string[]>(
     initialBrand ? [initialBrand] : [],
   );
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
-  const [minimumRating, setMinimumRating] = useState(0);
+  const [categoryFacets, setCategoryFacets] = useState<ProductFacet[]>([]);
   const [minimumPrice, setMinimumPrice] = useState("");
   const [maximumPrice, setMaximumPrice] = useState("");
   const [sort, setSort] = useState<Sort>(initialSort);
   const [page, setPage] = useState(1);
   const [categoryMode] = useState(initialCategoryMode);
   const [catalogTotal, setCatalogTotal] = useState(initialCatalogTotal);
+  const [catalogError, setCatalogError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
   const [nextApiPage, setNextApiPage] = useState(2);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -158,11 +67,11 @@ export default function ProductsClient({
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!sentinel || !categoryMode || loadingMore || products.length >= catalogTotal) return;
+    if (!sentinel || !categoryMode || loadingMore || catalogError || products.length >= catalogTotal) return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries[0]?.isIntersecting) return;
       setLoadingMore(true);
-      void catalogApi.products(search, "", "true", nextApiPage, 24, mainCategory, subCategory, { brands, minimumRating, minimumPrice, maximumPrice, sort })
+      void catalogApi.products(search, "", "true", nextApiPage, 24, mainCategory, subCategory, { brands, minimumPrice, maximumPrice, sort })
         .then((result) => {
           setProducts((current) => {
             const known = new Set(current.map((item) => item.id));
@@ -171,11 +80,14 @@ export default function ProductsClient({
           setCatalogTotal(result.total);
           setNextApiPage((value) => value + 1);
         })
+        .catch((error: unknown) => {
+          setCatalogError(error instanceof Error ? error.message : "Could not load more products.");
+        })
         .finally(() => setLoadingMore(false));
     }, { rootMargin: "400px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [brands, catalogTotal, categoryMode, loadingMore, mainCategory, maximumPrice, minimumPrice, minimumRating, nextApiPage, products.length, search, sort, subCategory]);
+  }, [brands, catalogError, catalogTotal, categoryMode, loadingMore, mainCategory, maximumPrice, minimumPrice, nextApiPage, products.length, search, sort, subCategory]);
   useEffect(() => {
     if (!categoryMode) return;
     if (!filtersInitialized.current) {
@@ -184,16 +96,22 @@ export default function ProductsClient({
     }
     const timer = setTimeout(() => {
       setLoadingMore(true);
-      void catalogApi.products(search, "", "true", 1, 24, mainCategory, subCategory, { brands, minimumRating, minimumPrice, maximumPrice, sort })
+      setCatalogError("");
+      void catalogApi.products(search, "", "true", 1, 24, mainCategory, subCategory, { brands, minimumPrice, maximumPrice, sort })
         .then((result) => {
           setProducts(result.items);
           setCatalogTotal(result.total);
           setNextApiPage(2);
         })
+        .catch((error: unknown) => {
+          setProducts([]);
+          setCatalogTotal(0);
+          setCatalogError(error instanceof Error ? error.message : "Could not load products.");
+        })
         .finally(() => setLoadingMore(false));
     }, 250);
     return () => clearTimeout(timer);
-  }, [brands, categoryMode, mainCategory, maximumPrice, minimumPrice, minimumRating, search, sort, subCategory]);
+  }, [brands, categoryMode, mainCategory, maximumPrice, minimumPrice, retryCount, search, sort, subCategory]);
   useEffect(() => {
     Promise.resolve().then(() => setWishlistIds(readWishlistIds()));
     void loadWishlist()
@@ -201,9 +119,23 @@ export default function ProductsClient({
       .catch(() => undefined);
   }, []);
   useEffect(() => {
-    void catalogApi.entities("brands", "", "true")
-      .then((items) => setBrandOptions(items.map((item) => item.name).sort()))
-      .catch(() => setBrandOptions([]));
+    void Promise.all([
+      catalogApi.productFacets("brands"),
+      catalogApi.productFacets("categories"),
+    ])
+      .then(([brandFacets, categoryValues]) => {
+        setBrandOptions(
+          [...new Set(brandFacets
+            .filter((item) => (item.active_count ?? item.product_count) > 0)
+            .map((item) => item.brand)
+            .filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b)),
+        );
+        setCategoryFacets(categoryValues);
+      })
+      .catch(() => {
+        setBrandOptions([]);
+        setCategoryFacets([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -244,13 +176,17 @@ export default function ProductsClient({
   }, [products, cartProductIds]);
 
   const mainCategories = useMemo(
-    () => categories.filter((item) => !item.parent_id),
-    [categories],
+    () => [...new Set(categoryFacets
+      .filter((item) => (item.active_count ?? item.product_count) > 0)
+      .map((item) => item.category_l1)
+      .filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b)),
+    [categoryFacets],
   );
-  const activeMain = mainCategories.find((item) => item.name === mainCategory);
   const subCategories = useMemo(
-    () => categories.filter((item) => item.parent_id === activeMain?.id),
-    [activeMain?.id, categories],
+    () => [...new Set(categoryFacets
+      .filter((item) => item.category_l1 === mainCategory && item.category_l2 && (item.active_count ?? item.product_count) > 0)
+      .map((item) => item.category_l2 as string))].sort((a, b) => a.localeCompare(b)),
+    [categoryFacets, mainCategory],
   );
   const filtered = useMemo(
     () =>
@@ -266,7 +202,6 @@ export default function ProductsClient({
             (!subCategory || product.category_l2 === subCategory) &&
             (!brands.length ||
               Boolean(product.brand && brands.includes(product.brand))) &&
-            Number(product.rating) >= minimumRating &&
             (!minimumPrice || price >= Number(minimumPrice)) &&
             (!maximumPrice || price <= Number(maximumPrice))
           );
@@ -290,30 +225,13 @@ export default function ProductsClient({
       mainCategory,
       subCategory,
       brands,
-      minimumRating,
       minimumPrice,
       maximumPrice,
       sort,
     ],
   );
 
-  const priceBounds = useMemo(() => {
-    const prices = initialProducts
-      .map((product) => Number(product.selling_price))
-      .filter((price) => Number.isFinite(price) && price >= 0);
-
-    if (!prices.length) {
-      return {
-        min: 0,
-        max: 0,
-      };
-    }
-
-    return {
-      min: Math.min(...prices),
-      max: Math.max(...prices),
-    };
-  }, [initialProducts]);
+  const priceBounds = initialPriceRange;
 
   // const calculatedPriceBounds = useMemo(() => {
   //   const prices = products
@@ -338,33 +256,20 @@ export default function ProductsClient({
   const shown = categoryMode ? filtered : filtered.slice((current - 1) * pageSize, current * pageSize);
   const filterChanged = () => setPage(1);
   const resetFilters = () => {
-    setMainCategory("");
-    setSubCategory("");
-    setBrands([]);
-    setMinimumRating(0);
-    setMinimumPrice("");
-    setMaximumPrice("");
-    setPage(1);
+    window.location.assign("/products");
   };
 
   const hasActiveFilters =
     !!mainCategory ||
     !!subCategory ||
     brands.length > 0 ||
-    minimumRating > 0 ||
     !!minimumPrice ||
-    !!maximumPrice;
+    !!maximumPrice ||
+    !!search ||
+    sort !== "popular";
 
   return (
     <main className="storefront products-list-page">
-      <ProductNav
-        categories={categories}
-        search={search}
-        onSearch={(value) => {
-          setSearch(value);
-          filterChanged();
-        }}
-      />
       <button
         className="mobile-filter-button"
         onClick={() => setMobileFilters(true)}
@@ -399,8 +304,8 @@ export default function ProductsClient({
             >
               <option value="">All categories</option>
               {mainCategories.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
+                <option key={item} value={item}>
+                  {item}
                 </option>
               ))}
             </select>
@@ -417,8 +322,8 @@ export default function ProductsClient({
             >
               <option value="">All subcategories</option>
               {subCategories.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
+                <option key={item} value={item}>
+                  {item}
                 </option>
               ))}
             </select>
@@ -445,24 +350,6 @@ export default function ProductsClient({
               ))}
             </div>
           </section>
-          <section>
-            <h3>Minimum Rating</h3>
-            <div className="rating-filter">
-              {[4, 3, 2, 1].map((rating) => (
-                <button
-                  className={minimumRating === rating ? "active" : ""}
-                  key={rating}
-                  onClick={() => {
-                    setMinimumRating(minimumRating === rating ? 0 : rating);
-                    filterChanged();
-                  }}
-                >
-                  {rating} ★ &amp; above
-                </button>
-              ))}
-            </div>
-          </section>
-
           <section>
             <h3>Price Range</h3>
 
@@ -707,6 +594,12 @@ export default function ProductsClient({
           />
         )}
         <section className="products-results">
+          {catalogError && (
+            <div className="products-list-error" role="alert">
+              <span>{catalogError}</span>
+              <button type="button" onClick={() => { setCatalogError(""); setRetryCount((count) => count + 1); }}>Try again</button>
+            </div>
+          )}
           <div className="products-top-row">
             <div className="products-breadcrumb">
               <Link href="/">Home</Link>
@@ -782,7 +675,6 @@ export default function ProductsClient({
                         <Heart />
                       </button>
                     </div>
-                    <small className="market-sponsored">Sponsored</small>
                     <h2>{product.name}</h2>
                     <div className="market-product-meta">
                       <span>{product.brand || "Generic"}</span>
@@ -792,11 +684,12 @@ export default function ProductsClient({
                       </span>
                     </div>
                     <div className="market-rating">
-                      <span>
-                        {Math.max(Number(product.rating), 3.7).toFixed(1)}
-                        <Star />
-                      </span>
-                      <small>0 reviews</small>
+                      {Number(product.rating) > 0 ? (
+                        <>
+                          <span>{Number(product.rating).toFixed(1)}<Star /></span>
+                          <small>Customer rating</small>
+                        </>
+                      ) : <small>No reviews yet</small>}
                     </div>
                     <div className="market-price">
                       <strong>₹{price.toFixed(0)}</strong>

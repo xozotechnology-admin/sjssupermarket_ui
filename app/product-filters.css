@@ -398,3 +398,28 @@
         font-size: 14px;
     }
 }
+
+.products-list-error {
+    margin: 0 0 18px;
+    padding: 13px 16px;
+    border: 1px solid #f0c4c4;
+    border-radius: 9px;
+    background: #fff6f6;
+    color: #9b2525;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 13px;
+}
+
+.products-list-error button {
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 12px;
+    background: #9b2525;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}

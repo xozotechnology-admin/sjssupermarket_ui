@@ -43,14 +43,14 @@ function ProductSelectionPanel({ title, description, selected, saving, hasChange
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoadingProducts(true);
-      void catalogApi.products(search, "", "true", page, pageSize)
+      void catalogApi.products(search, "", "true", page, pageSize, "", "", { adminView: true })
         .then((result) => { setProducts(result.items); setTotal(result.total); setPages(result.pages); })
         .finally(() => setLoadingProducts(false));
     }, 250);
     return () => clearTimeout(timer);
   }, [page, search]);
   useEffect(() => {
-    void Promise.all(selected.map((id) => catalogApi.product(id).catch(() => null)))
+    void Promise.all(selected.map((id) => catalogApi.adminProduct(id).catch(() => null)))
       .then((items) => setChosen(items.filter(Boolean) as Product[]));
   }, [selected]);
   return <section className="fresh-picks-admin">

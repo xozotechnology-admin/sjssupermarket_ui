@@ -93,6 +93,7 @@ export default function ProductDetailPage() {
         setProducts(list.items);
         setCategories(categoryList.items);
       })
+      .catch(() => setProduct(null))
       .finally(() => setLoading(false));
   }, [id]);
   useEffect(() => {
@@ -248,9 +249,9 @@ export default function ProductDetailPage() {
               </div>
             )}
             <div className="product-rating-line">
-              <span>
-                {Math.max(Number(product.rating), 3.7).toFixed(1)} <Star />
-              </span>
+              {Number(product.rating) > 0
+                ? <span>{Number(product.rating).toFixed(1)} <Star /></span>
+                : <small>No customer reviews yet</small>}
             </div>
             <div className="product-detail-price">
               <strong>₹{Math.round(price).toLocaleString("en-IN")}</strong>
