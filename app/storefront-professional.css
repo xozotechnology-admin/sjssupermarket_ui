@@ -430,17 +430,38 @@
   stroke: currentColor;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 1024px) {
   .landing-page .shop-hero {
-    height: clamp(480px, 135vw, 680px);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: auto;
     aspect-ratio: auto;
-    margin-top: 0;
-    padding: 28px 22px;
+    padding: 0;
+  }
+
+  .landing-page .shop-hero-visual,
+  .landing-page .shop-hero-visual > a {
+    position: static;
+    display: block;
+    height: auto;
+    aspect-ratio: auto;
+    margin: 0;
+  }
+
+  .landing-page .shop-hero-visual img {
+    height: auto;
+    object-fit: contain;
   }
 
   .landing-page .shop-hero-copy {
     width: 100%;
     max-width: 560px;
+    padding: 20px;
+  }
+
+  .landing-page .shop-hero-copy:empty {
+    display: none;
   }
 }
 
